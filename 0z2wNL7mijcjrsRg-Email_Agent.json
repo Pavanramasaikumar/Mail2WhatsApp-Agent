@@ -1,0 +1,267 @@
+{
+  "name": "Email Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 9
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        20,
+        -160
+      ],
+      "id": "da51e7e3-3a10-447c-98a0-c78566dad3f6",
+      "name": "Schedule Trigger"
+    },
+    {
+      "parameters": {
+        "operation": "getAll",
+        "limit": 1,
+        "simple": false,
+        "filters": {},
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.1,
+      "position": [
+        240,
+        -160
+      ],
+      "id": "42d24584-73b6-4db5-bdd4-aebd13788e30",
+      "name": "Get many messages",
+      "webhookId": "ba7f4341-7da3-46a1-8234-1f02605dd9da",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "0TpmvNiSifB8KI8R",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "372e2415-bb1f-4b1e-aefc-8b4c71ef9352",
+              "leftValue": "={{ $json.subject.toLowerCase() }}",
+              "rightValue": "others",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        -160
+      ],
+      "id": "941cfd0a-c227-420a-bbca-0b2c21011a7a",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4.1-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4.1-MINI"
+        },
+        "messages": {
+          "values": [
+            {
+              "content": "=Summarize this email in 2-3 short bullet points. Focus on the key purpose of the message, especially if it's a collaboration, brand promotion, or important update.\n\n{{ $('Get many messages').item.json.headers.subject }}\n{{ $('Get many messages').item.json.text }}"
+            },
+            {
+              "content": "You are a professional assistant specialized in summarizing business emails for a content creator. Your goal is to extract only the most relevant and useful information from the email and format it clearly and concisely.\n\nRespond only in short bullet points. Ignore signatures, disclaimers, and unnecessary greetings.",
+              "role": "system"
+            }
+          ]
+        },
+        "simplify": false,
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 1.8,
+      "position": [
+        660,
+        -180
+      ],
+      "id": "53e2ab5c-0b08-4fa8-af6f-be1c5e0f577b",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "0omN25QEWXFPdou9",
+          "name": "n8n free OpenAI API credits"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        1040,
+        -200
+      ],
+      "id": "838d0e7d-baf6-43b3-bc7b-d7aaeb697787",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5b5e8f7e-3e3e-4812-856f-72b395191e15",
+              "name": "final",
+              "value": "=From: {{ $json.from.value[0].name }} <{{ $json.from.value[0].address }}>\nReceived: {{ new Date($json.date).toLocaleString(\"en-US\", { dateStyle: \"medium\", timeStyle: \"short\", timeZone: \"Asia/Kolkata\" }) }}\nSubject: {{ $json.subject }}\nSummary: {{ $json[\"choices\"][0][\"message\"][\"content\"] }}\n[Open in Gmail](https://mail.google.com/mail/u/0/#all/{{ $json.id }})",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1260,
+        -200
+      ],
+      "id": "b682f371-d007-4407-8302-f7996c0f3dc2",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "operation": "send",
+        "phoneNumberId": "658826470651638",
+        "recipientPhoneNumber": "+919515942071",
+        "textBody": "={{ $json.final }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.whatsApp",
+      "typeVersion": 1,
+      "position": [
+        1480,
+        -200
+      ],
+      "id": "66684317-e69b-4a0f-bb87-758d04867ce0",
+      "name": "Send message",
+      "webhookId": "6627d960-549f-4f27-bb8b-d27c8631d3f4",
+      "credentials": {
+        "whatsAppApi": {
+          "id": "b0a6ePeoqwAqstaE",
+          "name": "WhatsApp account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get many messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get many messages": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Send message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "staticData": {
+    "node:Schedule Trigger": {
+      "recurrenceRules": []
+    }
+  },
+  "pinData": {},
+  "triggerCount": 1,
+  "meta": {
+    "templateCredsSetupCompleted": true
+  }
+}
